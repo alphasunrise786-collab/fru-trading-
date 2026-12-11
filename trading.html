@@ -1,1 +1,106 @@
 trading.html<h1>FRU Trading</h1>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FRU Trading Demo</title>
+<style>
+body {
+  background: #0c1220;
+  color: white;
+  font-family: Arial, sans-serif;
+  text-align: center;
+  padding: 20px;
+}
+h1 { color: #d4af37; }
+.card {
+  background: #172235;
+  padding: 20px;
+  border-radius: 14px;
+  margin: 20px auto;
+  max-width: 450px;
+}
+button {
+  padding: 15px 24px;
+  margin: 6px;
+  border: none;
+  border-radius: 8px;
+  color: white;
+  font-size: 18px;
+}
+.buy { background: #16834b; }
+.sell { background: #c03939; }
+.close { background: #82671d; }
+small { color: #aab5c5; }
+</style>
+</head>
+<body>
+<h1>FRU TRADING</h1>
+<h2>Demo Trading Account</h2>
+<small>Simulation only — no real money</small>
+<div class="card">
+  <p>Virtual Balance</p>
+  <h2 id="balance">$10000.00</h2>
+  <p>Equity: <span id="equity">$10000.00</span></p>
+</div>
+<div class="card">
+  <h2>XAU/USD — GOLD</h2>
+  <small>Simulated price</small>
+  <h2 id="price">$4000.00</h2>
+  <button class="buy" onclick="trade(1)">BUY</button>
+  <button class="sell" onclick="trade(-1)">SELL</button>
+  <p>Position size: 1 oz</p>
+</div>
+<div class="card">
+  <h3>Open Position</h3>
+  <p id="position">No open position</p>
+  <p>Profit / Loss</p>
+  <h2 id="profit">$0.00</h2>
+  <button class="close" onclick="closeTrade()">Close Trade</button>
+</div>
+<script>
+let balance = 10000;
+let price = 4000;
+let entry = 0;
+let side = 0;
+function money(n) {
+  return '$' + n.toFixed(2);
+}
+function profit() {
+  return side * (price - entry);
+}
+function update() {
+  document.getElementById('price').textContent = money(price);
+  document.getElementById('balance').textContent = money(balance);
+  document.getElementById('equity').textContent = money(balance + profit());
+  document.getElementById('profit').textContent = money(profit());
+  document.getElementById('position').textContent =
+    side === 0 ? 'No open position' :
+    (side === 1 ? 'BUY' : 'SELL') + ' at ' + money(entry);
+}
+function trade(direction) {
+  if (side !== 0) {
+    alert('Close your current position first.');
+    return;
+  }
+  if (balance <= 0) return;
+  side = direction;
+  entry = price;
+  update();
+}
+function closeTrade() {
+  balance += profit();
+  side = 0;
+  entry = 0;
+  update();
+}
+setInterval(function() {
+  price = Math.max(1, price + (Math.random() - 0.5) * 4);
+  update();
+}, 2000);
+update();
+</script>
+<p>FRU Trading © 2026</p>
+</body>
+</html>
