@@ -1,0 +1,164 @@
+ 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FRU Trading V2</title>
+<style>
+*{box-sizing:border-box}
+body{background:#0b1322;color:#fff;font:15px system-ui;margin:0}
+header,section{padding:16px;border-bottom:1px solid #34445a}
+header{color:#e8c477;font-size:24px}
+small{display:block;color:#aab8cc;font-size:12px}
+input,select,button{padding:12px;background:#18263a;color:white;border:1px solid #40516b;border-radius:8px;font:inherit;max-width:100%}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+label{display:grid;gap:5px;min-width:0}
+.buy{background:#146b51}
+.sell{background:#a33246}
+canvas{width:100%;height:230px}
+.scroll{overflow:auto}
+table{width:100%;border-collapse:collapse;white-space:nowrap}
+td,th{padding:10px;border-bottom:1px solid #34445a}
+a{color:#e8c477}
+</style>
+</head>
+<body>
+<header>FRU TRADING
+<small>DEMO ACCOUNT — Simulated prices</small>
+</header>
+<section>
+<a href="index.html">Home</a>
+<h3>Account USD</h3>
+<div id="account"></div>
+</section>
+<section>
+<select id="symbol"></select>
+<h2 id="quote"></h2>
+<canvas id="chart"></canvas>
+<small>Simulated chart — not live market data</small>
+</section>
+<section>
+<div class="grid">
+<label>Lots<input id="lots" type="number" min="0.01" step="0.01" value="0.10"></label>
+<label>Stop Loss<input id="sl" type="number" step="any"></label>
+<label>Take Profit<input id="tp" type="number" step="any"></label>
+</div>
+<p class="grid">
+<button class="buy" onclick="order(1)">BUY</button>
+<button class="sell" onclick="order(-1)">SELL</button>
+</p>
+<p id="msg"></p>
+</section>
+<section>
+<h3>Open positions</h3>
+<div class="scroll">
+<table>
+<thead><tr><th>Symbol</th><th>Side</th><th>Lots</th><th>Entry</th><th>SL</th><th>TP</th><th>P/L USD</th><th>Action</th></tr></thead>
+<tbody id="positions"></tbody>
+</table>
+</div>
+<h3>Closed trades</h3>
+<div id="history"></div>
+<small>Demo only. No real orders, margin, spread or fees. Positions reset on reload.</small>
+</section>
+<script>
+const specs=[
+["XAU/USD",4000,100,2],
+["XAG/USD",50,5000,3],
+["Brent",75,1000,2],
+["WTI",70,1000,2],
+["S&P 500",6000,1,2],
+["NASDAQ",22000,1,2],
+["Dow Jones",44000,1,2],
+["EUR/USD",1.1,100000,5],
+["GBP/USD",1.3,100000,5],
+["USD/JPY",150,100000,3],
+["USD/CAD",1.4,100000,5],
+["AUD/USD",0.65,100000,5]
+];
+const $=id=>document.getElementById(id);
+const market=specs.map(([name,price,size,digits])=>({name,price,size,digits,history:[price]}));
+let balance=10000,positions=[],closed=[],next=1;
+market.forEach((m,i)=>{
+$("symbol").add(new Option(m.name,i));
+for(let j=0;j<60;j++)m.history.push(m.history.at(-1)*(1+(Math.random()-.5)*.0008));
+m.price=m.history.at(-1);
+});
+const fmt=(v,m)=>v.toFixed(m.digits);
+const money=v=>v.toFixed(2);
+function pnl(p){
+let m=market[p.i];
+let v=(m.price-p.entry)*p.side*p.lots*m.size;
+return m.name.startsWith("USD/")?v/m.price:v;
+}
+function order(side){
+let i=+$("symbol").value,m=market[i];
+let lots=+$("lots").value,sl=+$("sl").value,tp=+$("tp").value;
+if(!Number.isFinite(lots)||lots<.01||lots>100||sl<0||tp<0||(sl&&side*(sl-m.price)>=0)||(tp&&side*(tp-m.price)<=0)){
+$("msg").textContent="Check lots and SL/TP direction";
+return;
+}
+positions.push({id:next++,i,side,lots,entry:m.price,sl,tp});
+$("msg").textContent="Demo position opened";
+render();
+}
+function closeTrade(id,reason="Manual"){
+let p=positions.find(x=>x.id===id);
+if(!p)return;
+let profit=pnl(p);
+balance+=profit;
+closed.unshift(market[p.i].name+" "+(p.side===1?"BUY":"SELL")+" "+money(profit)+" USD "+reason);
+positions=positions.filter(x=>x.id!==id);
+render();
+}
+function render(){
+let m=market[+$("symbol").value];
+let total=positions.reduce((s,p)=>s+pnl(p),0);
+$("account").textContent="Balance $"+money(balance)+" | Equity $"+money(balance+total)+" | P/L $"+money(total);
+$("quote").textContent=m.name+" "+fmt(m.price,m);
+$("positions").innerHTML=positions.map(p=>{
+let a=market[p.i];
+return `<tr><td>${a.name}</td><td>${p.side===1?"BUY":"SELL"}</td><td>${p.lots}</td><td>${fmt(p.entry,a)}</td><td>${p.sl||"-"}</td><td>${p.tp||"-"}</td><td>${money(pnl(p))}</td><td><button onclick="closeTrade(${p.id})">Close</button></td></tr>`;
+}).join("");
+$("history").textContent=closed.slice(0,10).join(" | ")||"No closed trades";
+draw(m);
+}
+function draw(m){
+let c=$("chart"),w=c.clientWidth,h=230;
+c.width=w;c.height=h;
+let x=c.getContext("2d"),a=m.history;
+let lo=Math.min(...a),hi=Math.max(...a),r=hi-lo||1;
+x.strokeStyle="#34445a";
+for(let j=1;j<5;j++){
+x.beginPath();x.moveTo(0,j*h/5);x.lineTo(w,j*h/5);x.stroke();
+}
+x.strokeStyle="#e8c477";
+x.lineWidth=2;
+x.beginPath();
+a.forEach((v,i)=>{
+let xx=6+i*(w-12)/(a.length-1);
+let yy=h-12-(v-lo)/r*(h-24);
+i?x.lineTo(xx,yy):x.moveTo(xx,yy);
+});
+x.stroke();
+}
+$("symbol").onchange=render;
+window.addEventListener("resize",render);
+setInterval(()=>{
+market.forEach(m=>{
+m.price*=1+(Math.random()-.5)*.0006;
+m.history.push(m.price);
+if(m.history.length>100)m.history.shift();
+});
+for(let p of [...positions]){
+let v=market[p.i].price;
+if(p.sl&&p.side*(v-p.sl)<=0)closeTrade(p.id,"SL");
+else if(p.tp&&p.side*(v-p.tp)>=0)closeTrade(p.id,"TP");
+}
+render();
+},1200);
+render();
+</script>
+</body>
+</html>
